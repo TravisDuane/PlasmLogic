@@ -1,0 +1,22 @@
+# Local patch of windows-link 0.2.1 (see src/lib.rs for why).
+[package]
+edition = "2021"
+name = "windows-link"
+version = "0.2.1"
+description = "Linking for Windows (patched for x86_64-pc-windows-gnu + GNU ld)"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+name = "windows_link"
+path = "src/lib.rs"
+
+# Provides libwindows.0.52.0.a (a binutils-dlltool import library for the
+# whole Windows API) and adds its folder to the linker search path.
+[target.'cfg(all(target_arch = "x86_64", target_env = "gnu", not(target_abi = "llvm")))'.dependencies]
+windows_x86_64_gnu = "0.52.6"
+
+[lints.rust.unexpected_cfgs]
+level = "warn"
+priority = 0
+check-cfg = ["cfg(windows_raw_dylib, windows_slim_errors)"]

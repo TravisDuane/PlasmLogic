@@ -1,0 +1,8 @@
+[package]
+name = "mp-import"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+mp-core.workspace = true
+thiserror.workspace = true

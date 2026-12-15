@@ -1,0 +1,24 @@
+[package]
+name = "mp-app"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "plasmlogic"
+path = "src/main.rs"
+
+[dependencies]
+mp-core.workspace = true
+mp-import.workspace = true
+mp-device.workspace = true
+eframe = "0.38.0"
+rfd = "0.18.0"
+serde = { workspace = true, features = ["derive"] }
+toml.workspace = true
+nokhwa = { version = "0.10", default-features = false, features = ["input-msmf"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+
+# Webcam picture controls (exposure, focus…) with auto / manual: the same
+# windows crate nokhwa's Media Foundation backend already builds.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_Media_MediaFoundation", "Win32_System_Com", "Win32_Foundation", "Win32_Media_DirectShow", "Win32_System_Diagnostics_Debug", "Win32_UI_WindowsAndMessaging"] }

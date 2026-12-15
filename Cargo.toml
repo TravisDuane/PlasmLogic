@@ -1,0 +1,42 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/mp-core",
+    "crates/mp-import",
+    "crates/mp-device",
+    "crates/mp-app",
+]
+
+exclude = ["patches"]
+
+# windows-gnu link fix, see patches/windows-link/src/lib.rs
+[patch.crates-io]
+windows-link = { path = "patches/windows-link" }
+# raw-dylib import of shlwapi → needs dlltool; routed through windows-link instead
+webbrowser = { path = "patches/webbrowser" }
+
+# `cargo build` (debug) is what runs day to day (the release build needs a
+# dlltool the GNU toolchain lacks here). Unoptimised egui drawing and path
+# planning made starting a job laggy, so optimise anyway.
+[profile.dev]
+opt-level = 1
+# Full debug info made the exe ~430 MB, which took seconds to read from the
+# (hard-disk) project drive on every start. Line tables keep panic locations.
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 3
+debug = false
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+
+[workspace.dependencies]
+mp-core = { path = "crates/mp-core" }
+mp-import = { path = "crates/mp-import" }
+mp-device = { path = "crates/mp-device" }
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+thiserror = "1"
+log = "0.4"

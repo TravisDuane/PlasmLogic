@@ -1,0 +1,9 @@
+[package]
+name = "mp-device"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+mp-core.workspace = true
+thiserror.workspace = true
+log.workspace = true

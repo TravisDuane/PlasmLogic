@@ -1,0 +1,15 @@
+[package]
+name = "ftd2xx-shim"
+version = "0.1.0"
+edition = "2021"
+
+# Not part of the myplasm-ng workspace: built on its own for 32-bit Windows.
+[workspace]
+
+[lib]
+name = "ftd2xx"
+crate-type = ["cdylib"]
+
+[profile.release]
+opt-level = 2
+panic = "abort"

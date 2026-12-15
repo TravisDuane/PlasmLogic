@@ -1,0 +1,600 @@
+PlasmLogic - first-install defaults (build 19n)
+=============================================
+
+These are the values a fresh install starts with. Change any value after
+the = sign, delete nothing, and send the file back: those become the new
+defaults. Lengths are mm, speeds mm/min, accelerations mm/s², times ms
+unless the name says otherwise. true / false = on / off.
+
+The first part is machine.toml (everything in Settings). The second part
+is a material preset's cut settings.
+
+# ===== machine.toml (Settings) =====
+
+corner_full_speed_deg = 30.0
+corner_slowdown = 2.0
+run_z_step = 0.2
+soft_limits = false
+jog_gentle_stop = true
+jog_stop_mm = 10.0
+count_from_home = true
+home_switches = false
+homing_sequence = [
+    "Z",
+    "X",
+    "Y",
+]
+speed2_below_size = 25.4
+kerf = 1.5
+imperial_display = false
+language = "English"
+auto_connect = true
+allow_hw_motion = false
+theme = "High contrast"
+safe_speed_until_homed = true
+before_fire = []
+after_cut = []
+job_end = []
+scribe_before = []
+scribe_after = []
+scribe_end = []
+marker_before = []
+marker_after = []
+marker_end = []
+park_at_start = false
+park_at_finish = false
+rules = []
+warnings = []
+vars = []
+z_from_switch = true
+safety_margin = 5.0
+settings_password = ""
+
+[x]
+mm_per_rev = 38.1
+steps_per_rev = 3200
+max_speed = 10160.0
+accel_ramp = 20.0
+accel = 500.0
+jog_speed = 2540.0
+safe_speed = 762.0
+backlash = 0.0
+soft_min = 0.0
+soft_max = 1270.0
+invert_dir = false
+homing_speed = 1016.0
+homing_reverse = false
+
+[y]
+mm_per_rev = 38.1
+steps_per_rev = 3200
+max_speed = 10160.0
+accel_ramp = 20.0
+accel = 500.0
+jog_speed = 2540.0
+safe_speed = 762.0
+backlash = 0.0
+soft_min = 0.0
+soft_max = 2540.0
+invert_dir = false
+homing_speed = 1016.0
+homing_reverse = false
+
+[z]
+mm_per_rev = 6.35
+steps_per_rev = 800
+max_speed = 2540.0
+accel_ramp = 20.0
+accel = 300.0
+jog_speed = 1016.0
+safe_speed = 508.0
+backlash = 0.0
+soft_min = -101.6
+soft_max = 0.0
+invert_dir = false
+homing_speed = 508.0
+homing_reverse = false
+
+[thc]
+interface_enabled = false
+plasma_start_rs485 = true
+wait_arc_ok = false
+voltage_divider = 1.0
+voltage_calibration_pct = 100.0
+voltage_min = 60.0
+voltage_max = 200.0
+speed = 90
+anti_dive_pct = 8.0
+arc_auto_restart = false
+high_speed = false
+restart_backup_mm = 3.0
+restart_delay_ms = 500
+restart_pierce_ms = 0
+restart_max_per_path = 2
+restart_max_per_job = 5
+restart_limit_job = false
+restart_skip_end_mm = 2.0
+start_retries = 1
+enabled = true
+target_volts = 0.0
+mode = "Software"
+guard_below_mm = 3.0
+guard_above_mm = 10.0
+fw_delay = 20
+
+[sensing]
+ohmic = false
+ohmic_correction = 0.254
+floating_switch = false
+switch_correction = 3.81
+detection_height = 12.7
+detection_speed = 508.0
+z_initial_height = 30.0
+transfer_height_max = 7.62
+retouch_lift = 1.0
+retouch_tol = 0.3
+probe_input = 4
+ext_input = 6
+ext_offset = 0.0
+
+[io]
+inputs_nc = [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+]
+out1 = "PlasmaOnOff"
+out2 = "DuringWork"
+in1 = "Unused"
+in2 = "Unused"
+use_estop = true
+use_collision = true
+home_limits = true
+arc_loss_pause = true
+
+[functions]
+pointing_ms = 0.0
+pointing_mm = 5.0
+next_sense_distance = 0.0
+laser_offset = [
+    0.0,
+    0.0,
+]
+scriber_offset = [
+    0.0,
+    0.0,
+]
+scriber_height = 12.7
+scriber_travel_height = 0.0
+scriber_enabled = true
+marker_enabled = true
+marker_offset = [
+    0.0,
+    0.0,
+]
+marker_height = 12.7
+marker_travel_height = 0.0
+delay_before_start_ms = 0
+oxygen_mode = false
+milling_mode = false
+shorten_rotation = true
+x_reference_offset = 203.2
+ohmic_blow_out = false
+sounds = false
+backlash_test_distance = 2.54
+
+[gamepad]
+enabled = true
+type2 = true
+source = "XInput"
+sticks_jog = true
+generic_z_axis = 2
+wheel_counts = 256.0
+wheel_steps = [
+    0.01,
+    0.1,
+    1.0,
+]
+
+[[gamepad.xinput]]
+button = 0
+action = "JogYPlus"
+
+[[gamepad.xinput]]
+button = 1
+action = "JogYMinus"
+
+[[gamepad.xinput]]
+button = 2
+action = "JogXMinus"
+
+[[gamepad.xinput]]
+button = 3
+action = "JogXPlus"
+
+[[gamepad.xinput]]
+button = 13
+action = "Stop"
+
+[[gamepad.xinput]]
+button = 15
+action = "PauseResume"
+
+[[gamepad.xinput]]
+button = 4
+action = "Start"
+
+[[gamepad.xinput]]
+button = 8
+action = "JogSlower"
+
+[[gamepad.xinput]]
+button = 9
+action = "JogFaster"
+
+[[gamepad.generic]]
+button = 32
+action = "JogYPlus"
+
+[[gamepad.generic]]
+button = 34
+action = "JogYMinus"
+
+[[gamepad.generic]]
+button = 35
+action = "JogXMinus"
+
+[[gamepad.generic]]
+button = 33
+action = "JogXPlus"
+
+[[gamepad.xinput_axes]]
+axis = 0
+use_ = "JogX"
+invert = false
+
+[[gamepad.xinput_axes]]
+axis = 1
+use_ = "JogY"
+invert = false
+
+[[gamepad.xinput_axes]]
+axis = 3
+use_ = "JogZ"
+invert = false
+
+[[gamepad.generic_axes]]
+axis = 0
+use_ = "JogX"
+invert = false
+
+[[gamepad.generic_axes]]
+axis = 1
+use_ = "JogY"
+invert = false
+
+[[gamepad.generic_axes]]
+axis = 3
+use_ = "JogZ"
+invert = false
+
+[jog_wheel]
+enabled = false
+invert = false
+buttons = [
+    255,
+    255,
+    255,
+    255,
+    255,
+    255,
+]
+
+[expander]
+enabled = false
+port = ""
+baud = 115200
+
+[[expander.outputs]]
+name = "Green light"
+mode = "Running"
+off_on_stop = true
+
+[[expander.outputs]]
+name = "Amber light"
+mode = "Paused"
+off_on_stop = true
+
+[[expander.outputs]]
+name = "Red light"
+mode = "Idle"
+off_on_stop = true
+
+[[expander.outputs]]
+name = "Buzzer"
+mode = "Finished"
+off_on_stop = true
+
+[[expander.outputs]]
+name = "Relay 5"
+mode = "Manual"
+off_on_stop = true
+
+[[expander.outputs]]
+name = "Relay 6"
+mode = "Manual"
+off_on_stop = true
+
+[[expander.outputs]]
+name = "Relay 7"
+mode = "Manual"
+off_on_stop = true
+
+[[expander.outputs]]
+name = "Relay 8"
+mode = "Manual"
+off_on_stop = true
+
+[[expander.inputs]]
+name = "Air pressure OK"
+mode = "Required"
+nc = false
+
+[[expander.inputs]]
+name = "Input 2"
+mode = "Show"
+nc = false
+
+[[expander.inputs]]
+name = "Input 3"
+mode = "Show"
+nc = false
+
+[[expander.inputs]]
+name = "Input 4"
+mode = "Show"
+nc = false
+
+[[park]]
+
+[[park]]
+z = -100.6
+
+[[park]]
+
+[[park]]
+
+[[park]]
+
+[[park]]
+
+[homing]
+corner = "FrontLeft"
+z_up = true
+backoff = 3.0
+slow_pct = 15.0
+dual_y = false
+y2_input = 6
+y_together = true
+y2_reverse = false
+
+[[macros]]
+name = "Lift Z 20 mm"
+
+[[macros.steps]]
+ZUp = 20.0
+
+[[macros]]
+name = "Z to top"
+steps = ["ZTop"]
+
+[[fkeys]]
+mode = "Off"
+label = ""
+macro_idx = 0
+
+[fkeys.pos]
+
+[[fkeys]]
+mode = "Off"
+label = ""
+macro_idx = 0
+
+[fkeys.pos]
+
+[[fkeys]]
+mode = "Off"
+label = ""
+macro_idx = 0
+
+[fkeys.pos]
+
+[[fkeys]]
+mode = "Off"
+label = ""
+macro_idx = 0
+
+[fkeys.pos]
+
+[[fkeys]]
+mode = "Off"
+label = ""
+macro_idx = 0
+
+[fkeys.pos]
+
+[[fkeys]]
+mode = "Off"
+label = ""
+macro_idx = 0
+
+[fkeys.pos]
+
+[[fkeys]]
+mode = "Off"
+label = ""
+macro_idx = 0
+
+[fkeys.pos]
+
+[[fkeys]]
+mode = "Off"
+label = ""
+macro_idx = 0
+
+[fkeys.pos]
+
+[[fkeys]]
+mode = "Off"
+label = ""
+macro_idx = 0
+
+[fkeys.pos]
+
+[[fkeys]]
+mode = "Off"
+label = ""
+macro_idx = 0
+
+[fkeys.pos]
+
+[[fkeys]]
+mode = "Off"
+label = ""
+macro_idx = 0
+
+[fkeys.pos]
+
+[[fkeys]]
+mode = "Off"
+label = ""
+macro_idx = 0
+
+[fkeys.pos]
+
+[camera]
+enabled = false
+device = 0
+offset = [
+    0.0,
+    0.0,
+]
+cross_px = [
+    0.0,
+    0.0,
+]
+flip_h = false
+flip_v = false
+rotate = 0
+circle_px = 40.0
+controls = []
+
+[limits]
+enabled = true
+measure_speed = 600.0
+backoff = 5.0
+
+[[limits.ends]]
+
+[[limits.ends]]
+
+[[limits.ends]]
+
+[[limits.ends]]
+
+[[limits.ends]]
+
+[[limits.ends]]
+
+[ui]
+debug = false
+hidden = []
+big = []
+snap_head = ""
+outline_head = ""
+show_path_range = false
+head_point = ""
+trace_head = ""
+cam_dock = ""
+cam_slot = 0
+cam_open = false
+cam_zoom = 0.0
+advanced = false
+first_job_check = false
+map_card = false
+setup_done = false
+show_head_areas = false
+left_cards = []
+right_cards = []
+button_cards = []
+edit_layout = false
+
+[height_map]
+nx = 4
+ny = 3
+edge = 10.0
+area = "Job"
+follow = true
+scribe_follow = true
+marker_follow = true
+show = true
+sense = "Machine"
+retries = 1
+touches = 1
+retract = 5.0
+reach = 25.0
+
+[[keys]]
+action = "JogXPlus"
+key = "ArrowRight"
+
+[[keys]]
+action = "JogXMinus"
+key = "ArrowLeft"
+
+[[keys]]
+action = "JogYPlus"
+key = "ArrowUp"
+
+[[keys]]
+action = "JogYMinus"
+key = "ArrowDown"
+
+[[keys]]
+action = "JogZUp"
+key = "PageUp"
+
+[[keys]]
+action = "JogZDown"
+key = "PageDown"
+
+
+# ===== Cut settings (material preset) =====
+
+name = "Default"
+cut_speed = 2540.0
+cut_speed2 = 1270.0
+cut_height = 2.54
+pierce_height = 5.08
+pierce_time_ms = 500
+floating_height = 12.7
+auto_direction = true
+kerf_comp = true
+mark_speed = 2000.0
+small_hole_size = 5.0
+small_hole_mode = "Cut"
+small_hole_round_only = true
+run_on = 2.0
+
+[lead_in]
+kind = "Arc"
+length = 3.0
+
+[lead_out]
+kind = "None"
+length = 0.8
