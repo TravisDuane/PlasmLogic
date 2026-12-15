@@ -74,6 +74,9 @@ pub struct MachineState {
     pub homed: bool,
     /// X, Y, Z homed since connecting.
     pub homed_axes: [bool; 3],
+    /// Counts finished homings; home_done = the axes the last one homed.
+    pub home_seq: u32,
+    pub home_done: [bool; 3],
     /// E-STOP was hit: motion is blocked until the user unlocks (and the
     /// input is released).
     pub estop: bool,
@@ -157,6 +160,8 @@ impl Default for MachineState {
     fn default() -> Self {
         Self {
             link: Link::Offline,
+            home_seq: 0,
+            home_done: [false; 3],
             pos: [0.0, 0.0, 30.0],
             run: RunState::Idle,
             torch: false,
@@ -414,6 +419,7 @@ impl Machine {
         w.pos_saved = pos_file.as_deref().and_then(SavedPos::load);
         w.sim_sheet = crate::thc::SimSheet::random();
         w.pos_file = pos_file;
+        w.load_last_pos();
         let st2 = state.clone();
         std::thread::Builder::new()
             .name("machine".into())
@@ -662,6 +668,10 @@ struct Worker {
     /// Position file, and what was last saved there (or loaded at start-up).
     pos_file: Option<std::path::PathBuf>,
     pos_saved: Option<SavedPos>,
+    last_pos_saved: Option<[f64; 3]>,
+    /// E-STOP was locked when the controller went.
+    estop_kept: bool,
+    last_pos_at: Instant,
     pos_save_at: Instant,
 }
 
@@ -741,6 +751,9 @@ impl Worker {
             pos_file: None,
             pos_saved: None,
             pos_save_at: Instant::now(),
+            last_pos_saved: None,
+            estop_kept: false,
+            last_pos_at: Instant::now(),
         };
         w.st.vars = vars;
         // Simulation starts with Z at the top.
@@ -768,6 +781,52 @@ impl Worker {
         self.pos_save_at = Instant::now();
         if let Some(f) = &self.pos_file {
             p.save(f);
+        }
+    }
+
+    /// The controller went (power off, unplugged): an E-STOP lock from it
+    /// doesn't hold up the simulation. It comes back on reconnecting.
+    fn estop_to_sim(&mut self) {
+        self.st.sim_inputs &= !(1 << IN_ESTOP);
+        if self.st.estop {
+            self.st.estop = false;
+            self.estop_kept = true;
+            self.log("E-STOP lock cleared for the simulation (it comes back when the controller reconnects)");
+        }
+    }
+
+    /// Where the head was last (real or simulated), so the simulation starts
+    /// there next time and not at 0,0.
+    fn last_pos_file(&self) -> Option<std::path::PathBuf> {
+        self.pos_file.as_ref().map(|f| f.with_file_name("last-position.toml"))
+    }
+
+    fn save_last_pos(&mut self) {
+        if self.st.run != RunState::Idle || self.last_pos_at.elapsed() < Duration::from_secs(1) {
+            return;
+        }
+        let p = self.st.pos;
+        if self.last_pos_saved.is_some_and(|q| (0..3).all(|i| (q[i] - p[i]).abs() < 0.01)) {
+            return;
+        }
+        self.last_pos_saved = Some(p);
+        self.last_pos_at = Instant::now();
+        if let Some(f) = self.last_pos_file() {
+            let _ = std::fs::write(f, format!("x = {:.3}\ny = {:.3}\nz = {:.3}\n", p[0], p[1], p[2]));
+        }
+    }
+
+    /// Start the simulation where the head was last.
+    fn load_last_pos(&mut self) {
+        let Some(f) = self.last_pos_file() else { return };
+        let Ok(s) = std::fs::read_to_string(f) else { return };
+        let Ok(t) = s.parse::<toml::Table>() else { return };
+        let get = |k: &str| t.get(k).and_then(|v| v.as_float().or_else(|| v.as_integer().map(|i| i as f64)));
+        if let (Some(x), Some(y), Some(z)) = (get("x"), get("y"), get("z")) {
+            let c = &self.cfg;
+            let p = [x.clamp(c.x.soft_min.min(0.0), c.x.soft_max), y.clamp(c.y.soft_min.min(0.0), c.y.soft_max), z.min(c.z.soft_max)];
+            self.st.pos = p;
+            self.last_pos_saved = Some(p);
         }
     }
 
@@ -822,6 +881,7 @@ impl Worker {
             let t0 = Instant::now();
             watchdog::beat(if self.hw.is_some() { "tick_hw" } else { "tick_sim" });
             let busy = if self.hw.is_some() { self.tick_hw() } else { self.tick_sim(dt) };
+            self.save_last_pos();
             if t0.elapsed() > Duration::from_millis(500) {
                 crate::crash::log_to_file(&format!("[slow] {:.1} s in the controller tick (run {:?}, queue {})", t0.elapsed().as_secs_f64(), self.st.run, self.st.queue));
             }
@@ -917,6 +977,11 @@ impl Worker {
                 self.jobs_started = 0;
                 self.st.link = Link::Connected { firmware: fw.clone() };
                 self.log(format!("Connected to MyPlasm controller, firmware {fw}"));
+                if std::mem::take(&mut self.estop_kept) {
+                    // Locked when the controller went: locked again.
+                    self.st.estop = true;
+                    self.log("E-STOP was on when the controller went – press Unlock");
+                }
                 match loaded {
                     Ok(()) => self.log(format!(
                         "Loaded parameter set: RS485 interface {}, input polarity from Settings → I/O",
@@ -1713,6 +1778,7 @@ impl Worker {
                 self.st.estop_input = false;
                 self.st.link = Link::Offline;
                 self.log("Disconnected – simulation mode");
+                self.estop_to_sim();
             }
             Cmd::SetConfig(cfg) => {
                 self.fit_vars(&cfg);
@@ -1777,6 +1843,11 @@ impl Worker {
                 self.last_inputs = Some(was);
                 // The same safety and input handling as the controller's inputs.
                 self.check_inputs(Diag { arc_raw: 0, aux_raw: 9999, flags: now as u32 | 0x10_0000 });
+                // Debug: opening the simulated E-STOP also unlocks.
+                if n == IN_ESTOP && !on && self.st.estop {
+                    self.st.estop = false;
+                    self.log("Simulation: E-STOP released and unlocked");
+                }
             }
             Cmd::ExpOutput { n, on } => {
                 if (1..=32).contains(&n) {
@@ -3143,6 +3214,8 @@ impl Worker {
             if homing {
                 self.st.homed_axes = self.sim_home_axes;
                 self.st.homed = self.st.homed_axes.iter().all(|&h| h);
+                self.st.home_done = self.sim_home_axes;
+                self.st.home_seq += 1;
                 self.log("Homed");
             } else {
                 self.st.op_index = self.st.op_total;
@@ -3327,6 +3400,7 @@ impl Worker {
                 self.st.run = RunState::Idle;
                 self.st.link = Link::Error(e.to_string());
                 self.log(format!("Connection lost: {e} – simulation mode"));
+                self.estop_to_sim();
                 return false;
             }
         };
@@ -3401,6 +3475,8 @@ impl Worker {
                     for i in 0..3 {
                         self.st.homed_axes[i] |= axes[i];
                     }
+                    self.st.home_done = axes;
+                    self.st.home_seq += 1;
                     self.st.homed = self.st.homed_axes.iter().all(|&h| h);
                     self.st.run = RunState::Idle;
                     self.hw_home = None;

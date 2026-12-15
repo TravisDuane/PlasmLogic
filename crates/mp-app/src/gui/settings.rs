@@ -681,6 +681,7 @@ fn machine(ui: &mut egui::Ui, draft: &mut Draft, st: &MachineState) -> Option<As
         "Jogs and \"go to\" moves of an axis that has not been homed since connecting run at most at its safety speed (Axes above).",
     );
     ui.checkbox(&mut c.count_from_home, "Positions count up from the home corner").on_hover_text("X and Y read 0 at the home corner and count up away from it, so they never go negative on the bed. Only the readouts: drawings are cut the same way round.");
+    ui.checkbox(&mut c.zero_xy_on_home, "Set work X / Y 0 after homing").on_hover_text("After X or Y is homed, its work 0 is put where the head point is (the home corner).");
     let h = &mut c.homing;
     egui::Grid::new("homing").num_columns(2).spacing(Vec2::new(18.0, 6.0)).show(ui, |ui| {
         lbl(ui, "Home corner", "Which corner of the table the X and Y switches are at, seen from the front.");
@@ -715,6 +716,9 @@ fn machine(ui: &mut egui::Ui, draft: &mut Draft, st: &MachineState) -> Option<As
         ui.end_row();
         lbl(ui, "Fail after", "An axis that runs this far without finding its switch stops with an error. 0 = the axis travel + 50 mm.");
         ui.add(egui::DragValue::new(&mut h.max_travel).speed(1.0).range(0.0..=10000.0).suffix(" mm").custom_formatter(|v, _| if v <= 0.0 { "auto".into() } else { format!("{v:.0} mm") }));
+        ui.end_row();
+        lbl(ui, "If a move fails, back away", "Homing right at the switch after power-up: the controller sometimes doesn't carry out the move. Back away this much more and try that axis again (twice at most). 0 = off.");
+        ui.add(egui::DragValue::new(&mut h.retry_back).speed(0.5).range(0.0..=50.0).suffix(" mm").custom_formatter(|v, _| if v <= 0.0 { "off".into() } else { format!("{v:.0} mm and retry") }));
         ui.end_row();
     });
     ui.checkbox(&mut h.dual_y, "Two Y motors with a switch each (second motor on the A output)").on_hover_text(

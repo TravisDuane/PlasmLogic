@@ -477,10 +477,14 @@ impl App {
                         }
                     });
                 });
-                if i == 2 {
-                    let r = row.response.interact(egui::Sense::click()).on_hover_text("Right-click: probe, or set the lowest Z here");
-                    r.context_menu(|ui| self.z_menu(ui, busy));
-                }
+                let r = row.response.interact(egui::Sense::click()).on_hover_text(if i == 2 { "Right-click: go to, probe, set the lowest Z, mm / inch" } else { "Right-click: go to, zero on home, mm / inch" });
+                r.context_menu(|ui| {
+                    if i == 2 {
+                        self.z_menu(ui, busy);
+                        ui.separator();
+                    }
+                    self.dro_menu(ui, busy);
+                });
                 if i < 2 {
                     ui.add(egui::Separator::default().spacing(2.0));
                 }
@@ -511,6 +515,69 @@ impl App {
             ui.label(RichText::new(format!("units: {}", self.unit())).small().color(theme::MUTED()));
 
         });
+    }
+
+    /// Right-click on any position readout.
+    fn dro_menu(&mut self, ui: &mut egui::Ui, busy: bool) {
+        if ui.add_enabled(!busy, egui::Button::new("Go to…")).on_hover_text("Type a work X / Y / Z to move the head point to").clicked() {
+            let toff = self.tool_offset();
+            let f: [String; 3] = std::array::from_fn(|i| {
+                let m = self.st.pos[i] + if i < 2 { toff[i] } else { 0.0 };
+                self.fmt_len(self.axis_sign(i) * (m - self.work_offset[i])).trim().to_string()
+            });
+            self.goto_win = Some((f, String::new()));
+            ui.close();
+        }
+        let mut z = self.cfg.zero_xy_on_home;
+        if ui.checkbox(&mut z, "Set work X / Y 0 after homing").on_hover_text("Also in Settings → Machine → Homing").changed() {
+            self.cfg.zero_xy_on_home = z;
+            self.save_cfg();
+        }
+        if ui.button(if self.cfg.imperial_display { "Show mm" } else { "Show inch" }).clicked() {
+            self.cfg.imperial_display = !self.cfg.imperial_display;
+            self.save_cfg();
+            ui.close();
+        }
+    }
+
+    /// Go to: work X / Y / Z for the head point.
+    pub(super) fn goto_window(&mut self, ctx: &egui::Context) {
+        let Some((mut f, mut err)) = self.goto_win.clone() else { return };
+        let mut open = true;
+        let mut go = false;
+        let mut cancel = false;
+        let busy = self.busy();
+        egui::Window::new("Go to").id(egui::Id::NULL.with("goto_win")).open(&mut open).collapsible(false).resizable(false).default_width(240.0).show(ctx, |ui| {
+            ui.label(RichText::new(format!("Work position of the {}, in {}. Empty = stay.", self.tool.label().to_lowercase(), self.unit())).small().color(theme::MUTED()));
+            egui::Grid::new("goto_g").num_columns(2).spacing(Vec2::new(10.0, 6.0)).show(ui, |ui| {
+                for (i, (n, col)) in axes().iter().enumerate() {
+                    ui.label(RichText::new(*n).size(18.0).strong().color(*col));
+                    let r = ui.add(egui::TextEdit::singleline(&mut f[i]).font(FontId::monospace(16.0)).desired_width(120.0));
+                    if r.lost_focus() && ui.input(|k| k.key_pressed(egui::Key::Enter)) {
+                        go = true;
+                    }
+                    ui.end_row();
+                }
+            });
+            if !err.is_empty() {
+                ui.label(RichText::new(&err).color(theme::DANGER()));
+            }
+            ui.horizontal(|ui| {
+                if ui.add_enabled(!busy, egui::Button::new(RichText::new("Go").strong()).min_size(Vec2::new(80.0, 28.0))).clicked() {
+                    go = true;
+                }
+                if ui.add(egui::Button::new("Cancel").min_size(Vec2::new(80.0, 28.0))).clicked() {
+                    cancel = true;
+                }
+            });
+        });
+        if go {
+            match self.go_to_work(&f) {
+                Ok(()) => cancel = true,
+                Err(e) => err = e,
+            }
+        }
+        self.goto_win = if open && !cancel { Some((f, err)) } else { None };
     }
 
     /// Right-click on the Z readout.
@@ -1068,13 +1135,27 @@ impl App {
             let size = 58.0;
             let mut held: Option<[i8; 3]> = None;
             let mut clicked: Option<[i8; 3]> = None;
+            let mut torch_click = false;
+            let torch_mid = self.cfg.ui.is_big("jog.torch");
             ui.horizontal(|ui| {
                 egui::Grid::new("jog_xy").spacing(Vec2::splat(6.0)).show(ui, |ui| {
                     for row in [1i8, 0, -1] {
                         for col in [-1i8, 0, 1] {
                             if row == 0 && col == 0 {
-                                let (r, _) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
-                                ui.painter().text(r.center(), Align2::CENTER_CENTER, "XY", FontId::proportional(13.0), theme::MUTED());
+                                if torch_mid {
+                                    let on = self.st.torch;
+                                    let b = egui::Button::new(RichText::new("Torch").size(13.0).strong().color(if on { Color32::BLACK } else { theme::TORCH() }))
+                                        .fill(if on { theme::TORCH() } else { theme::CARD() })
+                                        .stroke(Stroke::new(1.5, theme::TORCH()))
+                                        .min_size(Vec2::splat(size));
+                                    let tip = if self.cfg.thc.torch_via_rs485() { "Fires the plasma torch (Plasma Interface)!" } else { "OUT1 – fires the plasma torch!" };
+                                    if ui.add_enabled(!busy, b).on_hover_text(tip).clicked() {
+                                        torch_click = true;
+                                    }
+                                } else {
+                                    let (r, _) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
+                                    ui.painter().text(r.center(), Align2::CENTER_CENTER, "XY", FontId::proportional(13.0), theme::MUTED());
+                                }
                                 continue;
                             }
                             let dir = [col, row, 0];
@@ -1126,6 +1207,9 @@ impl App {
                 });
             });
 
+            if torch_click {
+                self.machine.send(Cmd::Output { n: crate::machine::TORCH, on: !self.st.torch });
+            }
             match self.jog_step {
                 JogStep::Continuous => {
                     if let Some(d) = held {
@@ -1175,7 +1259,7 @@ impl App {
                 ui.add(egui::Slider::new(&mut self.jog_pct, 1.0..=100.0).suffix(" %").integer());
             });
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Nudge while cutting").small().color(theme::MUTED())).on_hover_text("While a job runs, Z+ / Z− (buttons, PgUp / PgDn) raise or lower the torch by this much for the rest of the job. 0 = off.");
+                ui.label(RichText::new("Z nudge while cutting").small().color(theme::MUTED())).on_hover_text("While a job runs, Z+ / Z− raise or lower the torch by this much for the rest of the job. 0 = off.");
                 let k = if self.cfg.imperial_display { 25.4 } else { 1.0 };
                 let mut v = self.cfg.run_z_step / k;
                 if ui.add(egui::DragValue::new(&mut v).range(0.0..=2.0 / k).speed(0.01 / k).max_decimals(3).suffix(format!(" {}", self.unit()))).changed() {
@@ -1185,7 +1269,7 @@ impl App {
             });
             ui.label(
                 RichText::new(format!(
-                    "XY {:.0} · Z {:.0} mm/min   ·   arrows / PgUp PgDn",
+                    "XY {:.0} · Z {:.0} mm/min",
                     self.jog_feed(false),
                     self.jog_feed(true)
                 ))
@@ -1200,7 +1284,14 @@ impl App {
                     .on_hover_text("Settings → Machine → Homing → \"Safety speed until homed\"");
             }
         });
-        bg.context_menu(|ui| self.view_menu(ui, &[("jog.settings", "Step and speed")], &[]));
+        bg.context_menu(|ui| {
+            self.view_menu(ui, &[("jog.settings", "Step and speed")], &[]);
+            let mut on = self.cfg.ui.is_big("jog.torch");
+            if ui.checkbox(&mut on, "Torch button in the middle").changed() {
+                mp_core::config::UiPrefs::set(&mut self.cfg.ui.big, "jog.torch", on);
+                self.save_cfg();
+            }
+        });
     }
 
     pub(super) fn run_panel(&mut self, ui: &mut egui::Ui) {
@@ -1344,7 +1435,15 @@ impl App {
                         .add(egui::Slider::new(&mut self.sim_speed, 0.5..=50.0).logarithmic(true).suffix("×").max_decimals(1))
                         .changed()
                     {
+                        // Snaps to real speed.
+                        if (self.sim_speed - 1.0).abs() < 0.15 {
+                            self.sim_speed = 1.0;
+                        }
                         self.machine.send(Cmd::SimSpeed(self.sim_speed));
+                    }
+                    if ui.add_enabled(self.sim_speed != 1.0, egui::Button::new("1×").small()).on_hover_text("Real speed").clicked() {
+                        self.sim_speed = 1.0;
+                        self.machine.send(Cmd::SimSpeed(1.0));
                     }
                 });
             }

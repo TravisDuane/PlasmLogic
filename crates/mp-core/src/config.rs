@@ -1586,11 +1586,15 @@ pub struct HomingConfig {
     /// Two Y motors: once one switch closes, the other must close within
     /// this much more travel, else homing fails [mm].
     pub square_max: f64,
+    /// A homing move the controller doesn't carry out (often right at the
+    /// switch after power-up): back away this much more and try the axis
+    /// again, up to twice [mm] (0 = off).
+    pub retry_back: f64,
 }
 
 impl Default for HomingConfig {
     fn default() -> Self {
-        Self { corner: HomeCorner::FrontLeft, z_up: true, backoff: 3.0, slow_pct: 15.0, dual_y: false, y2_input: 6, y2_reverse: false, y_together: true, max_travel: 0.0, square_max: 20.0 }
+        Self { corner: HomeCorner::FrontLeft, z_up: true, backoff: 3.0, slow_pct: 15.0, dual_y: false, y2_input: 6, y2_reverse: false, y_together: true, max_travel: 0.0, square_max: 20.0, retry_back: 10.0 }
     }
 }
 
@@ -1990,6 +1994,8 @@ pub struct MachineConfig {
     /// Position readouts count up from the home corner (X / Y read away
     /// from it, so they never go negative on the bed).
     pub count_from_home: bool,
+    /// After homing X / Y, work X / Y 0 is put where the head point is.
+    pub zero_xy_on_home: bool,
     pub home_switches: bool,
     pub homing_sequence: Vec<Axis>,
     pub homing: HomingConfig,
@@ -2097,6 +2103,7 @@ impl Default for MachineConfig {
             jog_gentle_stop: true,
             jog_stop_mm: 10.0,
             count_from_home: true,
+            zero_xy_on_home: false,
             home_switches: false,
             homing_sequence: vec![Axis::Z, Axis::X, Axis::Y],
             homing: HomingConfig::default(),

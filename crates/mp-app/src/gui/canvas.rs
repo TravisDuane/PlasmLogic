@@ -685,7 +685,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
 
     if let Some(h) = resp.hover_pos() {
         let p = xf.to_mm(h);
-        let s = format!("X {}  Y {}  (work)", app.fmt_len(p.x - ox), app.fmt_len(p.y - oy));
+        let s = format!("X {}  Y {}  (work)", app.fmt_len(app.axis_sign(0) * (p.x - ox)), app.fmt_len(app.axis_sign(1) * (p.y - oy)));
         painter.text(rect.left_bottom() + Vec2::new(12.0, -10.0), Align2::LEFT_BOTTOM, s, FontId::monospace(12.0), theme::MUTED());
     }
     painter.text(

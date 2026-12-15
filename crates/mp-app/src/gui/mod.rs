@@ -289,6 +289,10 @@ pub struct App {
     pub layer_new: Option<canvas::LayerNew>,
     /// Work coordinate being typed (axis, text).
     dro_edit: Option<(usize, String)>,
+    /// Go to window: work X, Y, Z as typed (empty = stay).
+    goto_win: Option<([String; 3], String)>,
+    /// Last homing seen (MachineState::home_seq).
+    home_seq_seen: u32,
     /// Button card being edited.
     card_edit: Option<u32>,
     /// Auto nesting window.
@@ -562,6 +566,8 @@ impl App {
             flashes: vec![],
             layer_new: None,
             dro_edit: None,
+            goto_win: None,
+            home_seq_seen: 0,
             card_edit: None,
             nest: Default::default(),
             jog_by_pointer: false,
@@ -1707,6 +1713,68 @@ impl App {
         self.view.needs_fit = true;
     }
 
+    /// Go to work X / Y / Z ( as typed in the display units, empty =
+    /// stay) with the selected head point. Refused outside the soft limits,
+    /// or on an axis that isn't homed (connected), whose position isn't known.
+    pub fn go_to_work(&mut self, f: &[String; 3]) -> Result<(), String> {
+        let k = if self.cfg.imperial_display { 25.4 } else { 1.0 };
+        let toff = self.tool_offset();
+        let names = ["X", "Y", "Z"];
+        let mut t: [Option<f64>; 3] = [None; 3];
+        for i in 0..3 {
+            let s = f[i].trim().replace(',', ".");
+            if s.is_empty() {
+                continue;
+            }
+            let v: f64 = s.parse().map_err(|_| format!("{}: not a number", names[i]))?;
+            let tool_mach = self.work_offset[i] + self.axis_sign(i) * v * k;
+            t[i] = Some(if i < 2 { tool_mach - toff[i] } else { tool_mach });
+        }
+        if t.iter().all(|v| v.is_none()) {
+            return Err("Type where to go".into());
+        }
+        if self.busy() {
+            return Err("The machine is busy".into());
+        }
+        let axes = [&self.cfg.x, &self.cfg.y, &self.cfg.z];
+        for i in 0..3 {
+            let Some(v) = t[i] else { continue };
+            if !self.offline() && !self.st.homed_axes[i] {
+                return Err(format!("{} is not homed, so its position isn't known. Home it first.", names[i]));
+            }
+            let (lo, hi) = (axes[i].soft_min, axes[i].soft_max);
+            if v < lo - 1e-6 || v > hi + 1e-6 {
+                let (a, b) = if i < 2 { (self.mach_shown(i, lo), self.mach_shown(i, hi)) } else { (lo, hi) };
+                return Err(format!(
+                    "{} is outside the soft limits (machine {} to {} {})",
+                    names[i],
+                    self.fmt_len(a.min(b)),
+                    self.fmt_len(a.max(b)),
+                    self.unit()
+                ));
+            }
+        }
+        if t[0].is_some() || t[1].is_some() {
+            // XY at the travel height, then down to Z if given.
+            let p = Point::new(t[0].unwrap_or(self.st.pos[0]), t[1].unwrap_or(self.st.pos[1]));
+            let oz = self.work_offset[2];
+            let safe_z = (oz + self.params.floating_height).min(self.cfg.z.soft_max);
+            let mut ops = vec![];
+            if self.st.pos[2] < safe_z - 0.05 {
+                ops.push(Op::Z { height: safe_z, feed: self.cfg.z.jog_speed });
+            }
+            ops.push(Op::Cut { to: p, feed: self.cfg.x.jog_speed, thc: false });
+            if let Some(z) = t[2] {
+                ops.push(Op::Z { height: z, feed: self.cfg.z.jog_speed });
+            }
+            self.run_is_job = false;
+            self.machine.send(Cmd::Run { ops, start_at: 0, work_z: oz, label: "Go to".into() });
+        } else {
+            self.machine.send(Cmd::MoveTo { target: t, feed: self.cfg.z.jog_speed });
+        }
+        Ok(())
+    }
+
     /// Move so the selected tool point is at machine XY `p`.
     pub fn move_tool_to(&mut self, p: Point) {
         self.move_head_to(self.tool, p);
@@ -2062,6 +2130,23 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.st = self.machine.state();
+        if self.st.home_seq != self.home_seq_seen {
+            self.home_seq_seen = self.st.home_seq;
+            if self.cfg.zero_xy_on_home {
+                let p = self.tool_pos();
+                let mut set = vec![];
+                for i in 0..2 {
+                    if self.st.home_done[i] {
+                        self.work_offset[i] = p[i];
+                        set.push(["X", "Y"][i]);
+                    }
+                }
+                if !set.is_empty() {
+                    self.view.needs_fit = true;
+                    self.toast(format!("Work {} 0 set at home", set.join(" / ")));
+                }
+            }
+        }
         if self.shots.is_some() && self.offline() {
             self.shots_tick(&ctx);
         }
@@ -2203,6 +2288,7 @@ impl eframe::App for App {
         self.nest_window(&ctx);
         self.calibrate_window(&ctx);
         self.debug_window(&ctx);
+        self.goto_window(&ctx);
         self.setup_window(&ctx);
         self.hmap_window(&ctx);
         // Expander: the port picked in Settings connects at once (Cancel goes back).

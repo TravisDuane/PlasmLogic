@@ -71,7 +71,12 @@ Click **All** in the Position card (or Z, X, Y, XY).
 - Each axis touches its switch fast, backs off, touches again slowly.
 - With two Y motors, each stops at its own switch. That squares the gantry.
 - If a switch never closes, homing stops with an error.
+- If the controller doesn't carry out a move (sitting right on the switch at
+  power-up), it backs away another 10 mm and tries that axis again, twice at
+  most. Settings > Machine > Homing > If a move fails, back away.
 - If homing doesn't start, a popup says why.
+- Set work X / Y 0 after homing: tick it in Settings > Machine > Homing, or
+  right-click the Position card.
 
 Until an axis is homed it only jogs at safety speed.
 
@@ -85,6 +90,16 @@ Until an axis is homed it only jogs at safety speed.
 
 - Hold two keys for a diagonal.
 - Step: Cont. or 0.1 / 1 / 10 / 100 mm per press.
+- Right-click the Jog card > Torch button in the middle, to fire the torch from
+  the jog buttons.
+- Z nudge while cutting: how far Z+ / Z- move the torch while a job runs.
+
+Right-click a position in the Position card:
+
+- **Go to...**: type a work X, Y and / or Z. XY moves at travel height. It
+  won't go outside the soft limits, or on an axis that isn't homed.
+- **Set work X / Y 0 after homing**.
+- **Show inch / Show mm**.
 - Gamepad and jog wheel: Settings > Controllers.
 - Keys can be changed: Settings > Controllers > Keyboard.
 
@@ -177,7 +192,7 @@ Settings > Expander. See [the expander README](../firmware/expander/README.md).
 | Controller in use by MyPlasmCNC.exe | Close MyPlasm, click Connect |
 | USB device not found | Check the cable, power and FTDI driver |
 | Controller locked | Click Unlock in the status bar |
-| E-STOP stays on after a power cut | Wait for "Controller restarted", or Disconnect / Connect |
+| E-STOP stays on after a power cut | Wait for "Controller restarted", or Disconnect / Connect. With the controller off, the simulation isn't locked |
 | Positions wrong | Home again |
 | Homing doesn't start | Read the popup: still stopping, E-STOP, inputs not read yet |
 | Job won't start | Read the message: expander, height map, a Logic rule, or a path out of reach |

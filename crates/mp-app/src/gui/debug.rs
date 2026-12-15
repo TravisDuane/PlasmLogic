@@ -29,7 +29,7 @@ impl App {
         let mut cmds: Vec<Cmd> = vec![];
         let mut open = true;
         let mut rerun = false;
-        egui::Window::new("Debug").open(&mut open).default_width(460.0).default_height(620.0).show(ctx, |ui| {
+        egui::Window::new("Debug").open(&mut open).order(if st.estop { egui::Order::Tooltip } else { egui::Order::Middle }).default_width(460.0).default_height(620.0).show(ctx, |ui| {
             let small = |ui: &mut egui::Ui, s: &str| {
                 ui.label(RichText::new(s).small().color(theme::MUTED()));
             };

@@ -5,6 +5,20 @@ Everything is checked in simulation first; "(tested on the machine)" marks
 what has been confirmed on the real machine.
 
 
+## BUILD 22 (15 Dec 2026)
+
+### 22
+- Homing: if the controller doesn't carry out a move (right on the switch at power-up), it backs away 10 mm more and tries that axis again, twice at most. Settings -> Machine -> Homing -> If a move fails, back away.
+- Simulation starts where the head was last, not at 0,0.
+- Work X / Y under the drawing count from the home corner like the Position card (Y was negative).
+- Controller switched off with E-STOP locked: the simulation isn't locked any more. It locks again when the controller comes back.
+- Debug window stays usable over the E-STOP screen. Opening the E-STOP input there unlocks the simulation.
+- Jog: optional Torch button in the middle (right-click the Jog card). "Z nudge while cutting". Key names removed.
+- Sim speed snaps to 1x, with a 1x button.
+- Right-click a position: Go to (checks soft limits and homing), Set work X / Y 0 after homing, Show inch / mm.
+- Set work X / Y 0 after homing is also in Settings -> Machine -> Homing.
+
+
 ## BUILD 21 (15 Dec 2026)
 
 ### 21

@@ -62,6 +62,9 @@ struct M {
 enum Phase {
     /// Log a line.
     Say(String),
+    /// Start of an axis: a failure from here on may back away extra
+    /// steps from the switch and run the axis again.
+    Axis { motors: Vec<M>, extra: i32, sps: f64 },
     /// If any of `motors`' switches is closed, back away by `steps` first.
     Clear { motors: Vec<M>, steps: i32, sps: f64, tries: u8 },
     /// Run `motors` toward their switches until one closes (then brake
@@ -123,6 +126,11 @@ pub struct Homing {
     pub log: Vec<String>,
     /// Axes this sequence homes (X, Y, Z).
     pub axes: [bool; 3],
+    /// The current axis's phases from its start, to run again after a
+    /// failure (with the motors, the extra back-off and its speed).
+    restart: Option<(VecDeque<Phase>, Vec<M>, i32, f64)>,
+    /// Automatic retries left.
+    retries: u8,
 }
 
 impl Homing {
@@ -143,6 +151,8 @@ impl Homing {
             origin: kin.origin,
             log: vec![],
             axes,
+            restart: None,
+            retries: 0,
         }
     }
 
@@ -178,6 +188,7 @@ impl Homing {
             let off = if i == 2 { 0.0 } else { h.backoff.max(0.5) };
             let home_mm = if dir < 0 { a.soft_min - off } else { a.soft_max + off };
             phases.push_back(Phase::Say(format!("Homing {name}…")));
+            phases.push_back(Phase::Axis { motors: inputs.clone(), extra: (h.retry_back.max(0.0) * spm).round() as i32, sps: slow.max(fast * 0.3) });
             phases.push_back(Phase::Settle);
             phases.push_back(Phase::Clear { motors: inputs.clone(), steps: back * 2, sps: slow, tries: 0 });
             let together = inputs.len() > 1 && h.y_together;
@@ -215,7 +226,9 @@ impl Homing {
         if phases.is_empty() {
             return Err("No axes to home (Settings → Machine → Homing order)".into());
         }
-        Ok(Self::with(phases, kin, homed))
+        let mut s = Self::with(phases, kin, homed);
+        s.retries = if h.retry_back > 0.0 { 2 } else { 0 };
+        Ok(s)
     }
 
     /// Material probe: Z down at the fast speed to `fast_mm` (machine Z,
@@ -323,6 +336,10 @@ impl Homing {
             match phase {
                 Phase::Say(s) => {
                     self.log.push(s);
+                    self.advance();
+                }
+                Phase::Axis { motors, extra, sps } => {
+                    self.restart = Some((self.phases.clone(), motors, extra, sps));
                     self.advance();
                 }
                 Phase::Clear { motors, steps, sps, tries } => {
@@ -526,9 +543,32 @@ impl Homing {
         match r {
             Ok(()) if self.phases.is_empty() => Tick::Done { origin: self.origin },
             Ok(()) => Tick::Busy,
+            Err(e) if self.retries > 0 && retryable(&e) && self.restart.as_ref().is_some_and(|r| r.2 > 0) => {
+                // Close to the switch at power-up the controller sometimes
+                // doesn't carry the moves out: back away further, go again.
+                self.retries -= 1;
+                let (again, motors, extra, sps) = self.restart.clone().unwrap();
+                let spm = d.kin().spm[if motors[0].idx == 3 { 1 } else { motors[0].idx }];
+                self.log.push(format!("Homing: {e}. Backing away {:.0} mm and trying again", extra as f64 / spm));
+                let _ = d.send(Command::Resume);
+                let mut p = VecDeque::from([Phase::Settle, Phase::Move { delta: delta(&motors, -extra), sps }, Phase::Settle]);
+                p.extend(again);
+                self.phases = p;
+                self.started = false;
+                self.still = 0;
+                self.stalled = 0;
+                self.braking_ticks = 0;
+                Tick::Busy
+            }
             Err(e) => Tick::Failed(e),
         }
     }
+}
+
+/// Worth backing away and trying again (not a switch that is missing or
+/// stuck, which a retry won't fix).
+fn retryable(e: &str) -> bool {
+    !(e.contains("switch not found") || e.contains("still closed after") || e.contains("Touches differ") || e.starts_with("internal"))
 }
 
 /// Counter deltas for moving `motors` by `s` steps toward (+) or away from
@@ -578,6 +618,47 @@ mod tests {
             }
         }
         panic!("homing did not finish");
+    }
+
+    /// Right at the switch after power-up the controller ignores the first
+    /// moves: homing backs away further and goes again instead of failing.
+    #[test]
+    fn ignored_moves_back_away_and_retry() {
+        let mut cfg = MachineConfig::default();
+        cfg.home_switches = true;
+        cfg.homing_sequence = vec![Axis::Z];
+        let run = |cfg: &MachineConfig| -> Result<Vec<String>, String> {
+            let mut d = StockDriver::new(SimController::new(), cfg.clone());
+            let mut h = Homing::new(cfg, &d.kin(), &[]).unwrap();
+            let mut log = vec![];
+            for n in 0..20_000 {
+                if n < 40 {
+                    // Ignores everything: nothing moves, nothing queued.
+                    d.link.transport_mut().queue.clear();
+                    d.link.transport_mut().steps = [0; 4];
+                }
+                let st = d.send(Command::Poll).unwrap();
+                let mut flags = 0x10_0000u32;
+                // Z switch closed at counter >= 0 (Z starts on it).
+                if st.steps[2] * d.kin().sign[2] >= 0 {
+                    flags |= 1 << IN_Z;
+                }
+                let g = Diag { arc_raw: 0, aux_raw: 0, flags };
+                let r = h.tick(&mut d, &st, &g);
+                log.append(&mut h.log);
+                match r {
+                    Tick::Busy => {}
+                    Tick::Done { .. } => return Ok(log),
+                    Tick::Failed(e) => return Err(e),
+                }
+            }
+            panic!("homing did not finish");
+        };
+        let log = run(&cfg).unwrap_or_else(|e| panic!("should retry, failed: {e}"));
+        assert!(log.iter().any(|l| l.contains("Backing away 10 mm and trying again")), "{log:?}");
+        cfg.homing.retry_back = 0.0;
+        let e = run(&cfg).err().expect("no retry: fails");
+        assert!(e.contains("not carried out"), "{e}");
     }
 
     /// A Y2 switch that never closes stops homing soon after the Y switch,
