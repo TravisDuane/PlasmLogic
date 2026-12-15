@@ -13,7 +13,7 @@ you know which controller this works with.
 
 ## Download
 
-Get the latest zip from **[Releases](../../releases/latest)**, unzip it anywhere
+Get the latest zip from **[Releases](https://github.com/TravisDuane/PlasmLogic/releases/latest)**, unzip it anywhere
 and run `PlasmLogic.exe`. Older builds are in the releases too.
 
 Needs Windows 10/11 64-bit and the FTDI driver. If MyPlasm works on the PC, the

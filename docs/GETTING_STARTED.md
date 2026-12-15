@@ -5,7 +5,7 @@ hand on E-STOP the whole time.
 
 ## 1. Install
 
-1. Download the latest zip from [Releases](../../../releases/latest).
+1. Download the latest zip from [Releases](https://github.com/TravisDuane/PlasmLogic/releases/latest).
 2. Unzip it anywhere, e.g. `C:\PlasmLogic`.
 3. Close MyPlasm. Only one program can talk to the controller at a time.
 4. Plug in the controller and run `PlasmLogic.exe`.
