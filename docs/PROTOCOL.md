@@ -193,7 +193,7 @@ Two classes, and the difference matters a lot:
 | Cmd | Params | Meaning | Conf. |
 |---|---|---|---|
 | **`0x1E`** | `p0..p3` absolute targets in steps (X, Y, Z, A); `p4` low 16 bits = **speed index 0–380** | 4-axis straight move (Bresenham). The dominant axis runs at the index's rate (section 6). | [BENCH] |
-| `0x1F` | `p1`, `p3`, `p4` | a second move type (only axes 1 and 3 loaded) | [FW] structure only |
+| `0x1F` | `p1`, `p3`, `p4` | Y + A move (only axes 1 and 3 loaded). MyPlasm uses it for rotary jobs (section 13). | [FW][HOST] |
 | `0x11` / `0x12` | – | OUT1 on / off (MyPlasm's torch) | [FW] pin, [HOST] order |
 | `0x13` / `0x14` | – | OUT2 on / off | [FW] pin, [GUESS] order |
 | `0x18` | `p0` = 1 or 2 | wait for general input 1 / 2. MyPlasm waits for ARC OK on input 2. | [BOTH] |
@@ -665,7 +665,7 @@ Set `PLASMLOGIC_TRACE=1` to log every command to stderr.
 ### Not mapped
 
 1. `0x0D`, `0x01` with `p2 = 2` (seen during MyPlasm's homing), `0x0C` `p0`/`p1` (51, 660).
-2. Firmware homing `0x0E–0x17` and the `0xCD` `p1` mode it uses.
+2. Firmware homing `0x0E–0x17` (MyPlasm uses `0x0E` and `0x16` in milling mode, section 13). `0xCD` `p1` = 3 is rotary mode.
 3. `0xD1`, and `0xCA p2` (THC delay? MyPlasm sends a setting ÷ 2).
 4. Event codes in reply byte `0x16` (1 and 3 = alarm in MyPlasm).
 5. `0x0A` dwell: `p0 × 10` ticks, tick length not measured.
@@ -688,3 +688,31 @@ Set `PLASMLOGIC_TRACE=1` to log every command to stderr.
 
 Fastest way to settle most of these: a traffic log of MyPlasm on the machine,
 with `tools/ftd2xx-shim` (decode with `plasmlogic usblog <file>`).
+
+## 13. Rotary, milling and oxy (seen in MyPlasm)
+
+From a capture of MyPlasm (Dec 2026): high speed THC, rotary setup and a
+rotary job, then milling, oxy and THC on / off. PlasmLogic doesn't do any of
+these yet.
+
+### What the controller sees
+
+| MyPlasm setting | Sent to the controller |
+|---|---|
+| High speed THC | `0xCA` rate (`p4`) 91 → 35. Nothing else. |
+| Rotary mode on | `0xCD` `p1` (mode) 1 → 3. Back to 1 when rotary is off. |
+| Rotary ratio (1:5, 1:10, 1:250), tube size, radius | nothing: worked out on the PC |
+| Rotary Y=0, X=0 buttons | queued `0x06` (sets the counters), after `0xCB` |
+| A+ / A- jog | `0x1E` moves with only A changing |
+| Rotary job | `0x1F` moves (Y and A only) and `0x02` Z moves. X stays put: the drawing's X goes to A. |
+| THC on / off | `0xCA` `p3` 1 → 0, and `0xCD` config bit `0x10000` cleared (0x30006 → 0x20006) |
+| Milling mode | nothing new: same mode 1. Depth and step-down are planned on the PC (`0x01` / `0x02` moves). |
+| Milling home | firmware homing: `0x0E` and `0x16` switch searches, with `0x07` / `0x04` first |
+| Oxy mode | `0x03` (torch on, queued) `p0` = preheat time in ms (10 s → 10000), `p2` = preheat height as a Z count. Plasma sends `p0` 50 then 10. Then `0x0A` dwell. |
+
+### Still not known
+
+- What mode 3 changes inside the firmware (A as rotary instead of a second Y?).
+- `0x03` `p0` / `p2` meaning in the firmware: only seen, not read.
+- How the rotary ratio maps a drawing's X to A steps (on the PC, so it can be
+  worked out from the job moves in the capture).
