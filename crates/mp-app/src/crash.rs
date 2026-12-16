@@ -9,7 +9,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// Shown in the title bar, the log and crash reports.
-pub const BUILD: &str = "22";
+pub const BUILD: &str = "23";
 
 /// Log files kept (oldest deleted).
 const KEEP_LOGS: usize = 30;

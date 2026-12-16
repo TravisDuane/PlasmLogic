@@ -11,11 +11,11 @@ use serde::{Deserialize, Serialize};
 pub enum MapArea {
     /// One grid over every part's cuts.
     #[default]
+    // Old settings with the whole bed (removed) use the job.
+    #[serde(alias = "Bed")]
     Job,
     /// A grid on each part (small parts get fewer points, down to one).
     Parts,
-    /// The whole bed (soft limits).
-    Bed,
 }
 
 /// How the map touches the plate.

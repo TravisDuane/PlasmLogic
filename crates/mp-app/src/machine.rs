@@ -109,6 +109,8 @@ pub struct MachineState {
     /// sequence number goes up for each one.
     pub notice: (String, String),
     pub notice_seq: u64,
+    /// Goes up with every STOP / Esc.
+    pub stop_seq: u64,
     /// Paused in the middle of a cut (the torch was on): the RESUME button
     /// asks whether to carry on there or start the path again.
     pub paused_cut: bool,
@@ -192,6 +194,7 @@ impl Default for MachineState {
             warn_idx: 0,
             notice: (String::new(), String::new()),
             notice_seq: 0,
+            stop_seq: 0,
             paused_cut: false,
             thc_learned: (0.0, 0),
             probe_seq: 0,
@@ -2350,6 +2353,7 @@ impl Worker {
                 }
             }
             Cmd::Stop => {
+                self.st.stop_seq += 1;
                 self.goto_check = None;
                 self.z_down_goto = false;
                 let was = !self.idle() || self.st.run != RunState::Idle;

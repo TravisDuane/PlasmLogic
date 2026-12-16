@@ -1008,6 +1008,10 @@ fn steps_editor(ui: &mut egui::Ui, id: &str, steps: &mut Vec<MacroStep>, sl: &St
                     if MacroStep::is_logic_kind(j) && j != was {
                         continue;
                     }
+                    // Home only in macro buttons, not inside a job.
+                    if j == 16 && !id.starts_with("macro") && j != was {
+                        continue;
+                    }
                     ui.selectable_value(&mut k, j, *name);
                 }
             });
@@ -1089,6 +1093,14 @@ fn steps_editor(ui: &mut egui::Ui, id: &str, steps: &mut Vec<MacroStep>, sl: &St
                     });
                     if sl.warns.is_empty() {
                         note(ui, "add screens in Settings → Logic");
+                    }
+                }
+                MacroStep::Home(h) => {
+                    for a in mp_core::config::HomeAxes::ALL {
+                        ui.selectable_value(h, a, a.label());
+                    }
+                    if !id.starts_with("macro") {
+                        ui.label(RichText::new("⚠").color(theme::WARN())).on_hover_text("Home only runs from a macro button, not in a job");
                     }
                 }
                 MacroStep::SetVar(n, on) => {
@@ -2457,11 +2469,10 @@ fn height_map_settings(ui: &mut egui::Ui, c: &mut MachineConfig) {
                 .on_hover_text(format!("The probe on {} (height sensing above)", mp_core::config::INPUT_NAMES.get(c.sensing.ext_input).copied().unwrap_or("?")));
         });
         ui.end_row();
-        lbl(ui, "Area", "Job: one grid over all the cuts. Each part: a grid on every part. Bed: the whole bed.");
+        lbl(ui, "Area", "Job: one grid over all the cuts. Each part: a grid on every part.");
         ui.horizontal(|ui| {
             ui.selectable_value(&mut h.area, MapArea::Job, "Job");
-            ui.selectable_value(&mut h.area, MapArea::Parts, "Each part");
-            ui.selectable_value(&mut h.area, MapArea::Bed, "Bed");
+            ui.selectable_value(&mut h.area, MapArea::Parts, "Each part");
         });
         ui.end_row();
         lbl(ui, "Edge gap", "Points stay this far in from the edge of the area.");

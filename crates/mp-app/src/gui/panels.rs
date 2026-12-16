@@ -25,24 +25,34 @@ pub(super) fn button_group(ui: &mut egui::Ui, title: &str, big: bool, items: &[G
         // downwards instead of off the side.
         const SIDE: f32 = 62.0;
         const GAP: f32 = 6.0;
-        let per_row = (((ui.available_width() + GAP) / (SIDE + GAP)).floor() as usize).max(1);
+        // The width actually seen: a column can be wider than what shows.
+        let avail = ui.available_width().min(ui.clip_rect().right() - ui.cursor().left() - 4.0).max(SIDE);
+        let per_row = (((avail + GAP) / (SIDE + GAP)).floor() as usize).max(1);
+        // Each square goes in its own fixed cell, so rows always line up (a
+        // name that wraps can't push its square down).
         for (row, chunk) in items.chunks(per_row).enumerate() {
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::splat(GAP);
+            let (row_rect, _) = ui.allocate_exact_size(Vec2::new(avail, SIDE), Sense::hover());
+            {
                 for (k, it) in chunk.iter().enumerate() {
+                    let cell = egui::Rect::from_min_size(row_rect.min + Vec2::new(k as f32 * (SIDE + GAP), 0.0), Vec2::splat(SIDE));
+                    let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(cell).layout(egui::Layout::top_down(egui::Align::Min)));
+                    let ui = &mut ui;
+                    ui.spacing_mut().button_padding = Vec2::splat(4.0);
                     let i = row * per_row + k;
                     let col = if it.on { it.color.unwrap_or(theme::TEXT()) } else { theme::TEXT() };
                     let fill = if it.on { it.color.unwrap_or(theme::ACCENT()).gamma_multiply(0.35) } else { theme::CARD_HI() };
-                    // Long names wrap onto a second line; very long ones are
-                    // cut short on the square (the tip has them whole).
-                    let short: String = if it.text.chars().count() > 16 { it.text.chars().take(15).chain(std::iter::once('…')).collect() } else { it.text.clone() };
-                    let b = egui::Button::new(RichText::new(short).size(13.0).strong().color(col)).wrap().fill(fill).corner_radius(egui::CornerRadius::same(8));
+                    // Long names wrap, three lines at most, then end in "..."
+                    // (the tip has them whole): every square the same size.
+                    let mut job = egui::text::LayoutJob::single_section(it.text.clone(), egui::TextFormat { font_id: FontId::proportional(12.5), color: col, ..Default::default() });
+                    job.wrap = egui::text::TextWrapping { max_width: SIDE - 2.0 * ui.spacing().button_padding.x - 4.0, max_rows: 3, break_anywhere: false, overflow_character: Some('\u{2026}') };
+                    // Laid out here so the button keeps the 3-line limit (it re-wraps plain text).
+                    let b = egui::Button::new(ui.painter().layout_job(job)).fill(fill).corner_radius(egui::CornerRadius::same(8));
                     let r = ui.add_enabled_ui(it.enabled, |ui| ui.add_sized([SIDE, SIDE], b)).inner;
                     if r.on_hover_text(format!("{}\n{}", it.text, it.tip)).clicked() {
                         hit = Some(i);
                     }
                 }
-            });
+            }
             ui.add_space(GAP - ui.spacing().item_spacing.y);
         }
         return hit;

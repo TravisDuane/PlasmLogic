@@ -403,6 +403,9 @@ pub fn macro_ops(steps: &[MacroStep], m: &MachineConfig, mut z: f64, mut at: Poi
                 table = Some(Point::new(x, y));
                 ops.push(Op::RapidAbs(Point::new(x, y)));
             }
+            // Run by the screen between parts of the macro (run_steps), never
+            // inside a job.
+            MacroStep::Home(_) => {}
         }
     }
     // An IF without END IF runs to the end of the steps.

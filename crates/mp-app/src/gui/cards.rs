@@ -311,9 +311,14 @@ impl App {
             let h = card.height.clamp(20.0, 120.0);
             let font = (h * 0.36).clamp(11.0, 22.0);
             ui.spacing_mut().item_spacing = Vec2::splat(gap);
+            // Each button in its own fixed cell, so rows always line up.
             for row in card.buttons.chunks(per) {
-                ui.horizontal(|ui| {
-                    for b in row {
+                let (row_rect, _) = ui.allocate_exact_size(Vec2::new(avail, h), egui::Sense::hover());
+                {
+                    for (k, b) in row.iter().enumerate() {
+                        let cell = egui::Rect::from_min_size(row_rect.min + Vec2::new(k as f32 * (w + gap), 0.0), Vec2::new(w, h));
+                        let mut cui = ui.new_child(egui::UiBuilder::new().max_rect(cell).layout(egui::Layout::top_down(egui::Align::Min)));
+                        let ui = &mut cui;
                         let label = if b.label.trim().is_empty() { self.action_name(b.action) } else { b.label.clone() };
                         let state = self.action_state(b.action);
                         let enabled = match b.action {
@@ -337,7 +342,7 @@ impl App {
                             self.run_action(b.action);
                         }
                     }
-                });
+                }
             }
         });
         bg.context_menu(|ui| {

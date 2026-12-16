@@ -162,17 +162,23 @@ Needs the Plasma Interface (Settings > Electronics).
 
 Off until ticked: Settings > Functions > Height map (beta) > Use the height map.
 
-![Height map](screenshots/height-map.png)
+![Height map](screenshots/height-map-job.png)
 
 It touches the plate on a grid and the torch follows that shape while cutting.
 It doesn't allow for the metal warping while it's cut, so you may need to step
 Z by hand (Page Up / Page Down) to keep the cut height. THC on turns it off.
 
+Area: **Job** puts one grid over the whole job. **Each part** puts a grid on
+every part, so the gaps between parts aren't probed.
+
+![Height map on each part](screenshots/height-map-parts.png)
+
 ## 13. Macros, Logic and F-keys
 
 - **Macros** (Settings > I/O & macros): buttons that switch outputs, wait,
-  set flags, move. Also run before firing the torch, after each cut and at the
-  end of a job.
+  set flags, move and home (Z, X, Y, XY or all). A macro waits for homing to
+  finish before its next step. Also run before firing the torch, after each
+  cut and at the end of a job.
 - **Logic** (Settings > Logic): all conditions live here. E.g. air pressure
   input off: don't start, pause the job and show a warning screen.
 - **F-keys**: F1-F12 as park positions or macros.

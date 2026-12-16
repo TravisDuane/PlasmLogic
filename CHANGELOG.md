@@ -5,6 +5,14 @@ Everything is checked in simulation first; "(tested on the machine)" marks
 what has been confirmed on the real machine.
 
 
+## BUILD 23 (16 Dec 2026)
+
+### 23
+- Side buttons (macros, outputs, button cards) line up in even rows. All squares the same size; long names cut short with "...", the tip has the whole name.
+- Macros: Home step, Z / X / Y / XY / XYZ (all). The next step waits until homing is done. Macro buttons only, not the before / after cut steps.
+- Height map: whole bed option removed. Job or each part. A saved whole bed setting goes back to Job.
+
+
 ## BUILD 22 (15 Dec 2026)
 
 ### 22

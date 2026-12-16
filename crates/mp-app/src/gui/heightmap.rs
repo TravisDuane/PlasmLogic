@@ -86,12 +86,6 @@ impl App {
         let c = &self.cfg.height_map;
         let (nx, ny) = (c.nx.clamp(2, 15), c.ny.clamp(2, 15));
         let patches = match c.area {
-            MapArea::Bed => {
-                let (w, h) = self.cfg.bed();
-                let lo = Point::new(self.cfg.x.soft_min, self.cfg.y.soft_min);
-                let (lo, hi) = grid_area(lo, Point::new(lo.x + w, lo.y + h), c.edge);
-                vec![Patch::new(lo, hi, nx, ny)]
-            }
             MapArea::Job => {
                 let (lo, hi) = self.job_box()?;
                 let (lo, hi) = grid_area(lo, hi, c.edge);
@@ -127,7 +121,7 @@ impl App {
             return;
         }
         let Some(plan) = self.hmap_plan() else {
-            self.toast("Open a job first, or pick Whole bed");
+            self.toast("Open a job first");
             return;
         };
         let work_z = if self.offline() { self.work_offset[2] } else { self.st.pos[2] - s.detection_height };
@@ -315,7 +309,7 @@ impl App {
             } else if ui
                 .add_enabled(!busy && plan.is_some() && !self.cfg.thc.active(), egui::Button::new(RichText::new(label).strong()).min_size(Vec2::new(0.0, 26.0)))
                 .on_hover_text(tip)
-                .on_disabled_hover_text(if self.cfg.thc.active() { "THC is on: turn it off to use the height map" } else { "Open a job, or pick Whole bed" })
+                .on_disabled_hover_text(if self.cfg.thc.active() { "THC is on: turn it off to use the height map" } else { "Open a job first" })
                 .clicked()
             {
                 self.probe_grid();
@@ -349,7 +343,6 @@ impl App {
                 ui.horizontal(|ui| {
                     ui.selectable_value(&mut c.area, MapArea::Job, "Job").on_hover_text("One grid over all the job's cuts");
                     ui.selectable_value(&mut c.area, MapArea::Parts, "Each part").on_hover_text("A grid on each part; small parts get fewer points, down to one");
-                    ui.selectable_value(&mut c.area, MapArea::Bed, "Bed").on_hover_text("The whole bed");
                 });
                 ui.end_row();
                 ui.label("Points");

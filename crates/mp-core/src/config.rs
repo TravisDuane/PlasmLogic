@@ -485,6 +485,41 @@ pub enum MacroStep {
     Warn(usize),
     /// Switch one of "My switches" on or off.
     SetVar(usize, bool),
+    /// Home these axes (the machine homes, then the steps carry on).
+    Home(HomeAxes),
+}
+
+/// Which axes a macro's Home step homes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum HomeAxes {
+    Z,
+    X,
+    Y,
+    XY,
+    All,
+}
+
+impl HomeAxes {
+    pub const ALL: [HomeAxes; 5] = [HomeAxes::Z, HomeAxes::X, HomeAxes::Y, HomeAxes::XY, HomeAxes::All];
+    pub fn label(self) -> &'static str {
+        match self {
+            HomeAxes::Z => "Z",
+            HomeAxes::X => "X",
+            HomeAxes::Y => "Y",
+            HomeAxes::XY => "XY",
+            HomeAxes::All => "XYZ (all)",
+        }
+    }
+    /// The axes, in the homing order (empty = the order from the settings).
+    pub fn axes(self) -> Vec<Axis> {
+        match self {
+            HomeAxes::Z => vec![Axis::Z],
+            HomeAxes::X => vec![Axis::X],
+            HomeAxes::Y => vec![Axis::Y],
+            HomeAxes::XY => vec![Axis::X, Axis::Y],
+            HomeAxes::All => vec![],
+        }
+    }
 }
 
 impl MacroStep {
@@ -493,7 +528,7 @@ impl MacroStep {
     pub fn is_logic_kind(k: usize) -> bool {
         (8..=11).contains(&k)
     }
-    pub const KINDS: [&'static str; 16] = [
+    pub const KINDS: [&'static str; 17] = [
         "Z up by",
         "Z to",
         "Z to top",
@@ -510,6 +545,7 @@ impl MacroStep {
         "Stop",
         "Show warning",
         "Set flag",
+        "Home",
     ];
     pub fn kind(&self) -> usize {
         match self {
@@ -529,6 +565,7 @@ impl MacroStep {
             Self::Stop => 13,
             Self::Warn(_) => 14,
             Self::SetVar(..) => 15,
+            Self::Home(_) => 16,
         }
     }
     pub fn of_kind(k: usize) -> Self {
@@ -548,6 +585,7 @@ impl MacroStep {
             12 => Self::Pause,
             13 => Self::Stop,
             15 => Self::SetVar(0, true),
+            16 => Self::Home(HomeAxes::All),
             _ => Self::Warn(0),
         }
     }

@@ -213,6 +213,21 @@ pub struct View {
     pub last_size: eframe::egui::Vec2,
 }
 
+/// Part of a macro that has Home steps.
+enum MacroPart {
+    Steps(Vec<mp_core::config::MacroStep>),
+    Home(Vec<mp_core::config::Axis>),
+}
+
+/// A macro with Home steps running part by part.
+struct MacroRun {
+    name: String,
+    parts: std::collections::VecDeque<MacroPart>,
+    /// The part sent: when, seen running yet, the homing count before a
+    /// Home part, and the STOP and popup counts then.
+    waiting: Option<(std::time::Instant, bool, Option<u32>, u64, u64)>,
+}
+
 pub struct App {
     machine: Machine,
     st: MachineState,
@@ -291,6 +306,8 @@ pub struct App {
     dro_edit: Option<(usize, String)>,
     /// Go to window: work X, Y, Z as typed (empty = stay).
     goto_win: Option<([String; 3], String)>,
+    /// A macro with Home steps, part by part.
+    macro_parts: Option<MacroRun>,
     /// Last homing seen (MachineState::home_seq).
     home_seq_seen: u32,
     /// Button card being edited.
@@ -567,6 +584,7 @@ impl App {
             layer_new: None,
             dro_edit: None,
             goto_win: None,
+            macro_parts: None,
             home_seq_seen: 0,
             card_edit: None,
             nest: Default::default(),
@@ -1524,8 +1542,77 @@ impl App {
         self.run_steps(&m.name, &m.steps);
     }
 
-    /// Run macro steps from where the head is now.
+    /// Run macro steps from where the head is now. Home steps split it: each
+    /// part runs once the one before has finished.
     pub fn run_steps(&mut self, name: &str, steps: &[mp_core::config::MacroStep]) {
+        use mp_core::config::MacroStep;
+        if steps.iter().any(|s| matches!(s, MacroStep::Home(_))) {
+            let mut parts = std::collections::VecDeque::new();
+            let mut cur = vec![];
+            for s in steps {
+                if let MacroStep::Home(h) = s {
+                    if !cur.is_empty() {
+                        parts.push_back(MacroPart::Steps(std::mem::take(&mut cur)));
+                    }
+                    parts.push_back(MacroPart::Home(h.axes()));
+                } else {
+                    cur.push(*s);
+                }
+            }
+            if !cur.is_empty() {
+                parts.push_back(MacroPart::Steps(cur));
+            }
+            self.macro_parts = Some(MacroRun { name: name.to_string(), parts, waiting: None });
+            self.macro_tick();
+            return;
+        }
+        self.run_part(name, steps);
+    }
+
+    /// Next part of a macro with Home steps, once the last part is done.
+    fn macro_tick(&mut self) {
+        let Some(mut r) = self.macro_parts.take() else { return };
+        if let Some((sent, seen_busy, home_seq, stop_seq, notice_seq)) = r.waiting {
+            let busy = self.busy() || self.st.run != RunState::Idle;
+            if self.st.stop_seq != stop_seq || self.st.estop || self.st.notice_seq != notice_seq {
+                return; // stopped or failed: the rest doesn't run
+            }
+            if busy {
+                r.waiting = Some((sent, true, home_seq, stop_seq, notice_seq));
+                self.macro_parts = Some(r);
+                return;
+            }
+            let homed = home_seq.is_none_or(|h| self.st.home_seq != h);
+            if !seen_busy && !homed {
+                if sent.elapsed() > std::time::Duration::from_secs(3) {
+                    self.toast(format!("Macro \"{}\" stopped: the step didn't start", r.name));
+                    return;
+                }
+                self.macro_parts = Some(r);
+                return;
+            }
+            if home_seq.is_some() && !homed {
+                return; // homing didn't finish
+            }
+            r.waiting = None;
+        }
+        let Some(p) = r.parts.pop_front() else { return };
+        let home_seq = match &p {
+            MacroPart::Home(axes) => {
+                self.home(axes);
+                Some(self.st.home_seq)
+            }
+            MacroPart::Steps(s) => {
+                let s = s.clone();
+                self.run_part(&r.name, &s);
+                None
+            }
+        };
+        r.waiting = Some((std::time::Instant::now(), false, home_seq, self.st.stop_seq, self.st.notice_seq));
+        self.macro_parts = Some(r);
+    }
+
+    fn run_part(&mut self, name: &str, steps: &[mp_core::config::MacroStep]) {
         let [ox, oy, oz] = self.work_offset;
         let at = Point::new(self.st.pos[0] - ox, self.st.pos[1] - oy);
         let mut ops = vec![];
@@ -2149,6 +2236,10 @@ impl eframe::App for App {
         }
         if self.shots.is_some() && self.offline() {
             self.shots_tick(&ctx);
+        }
+        if self.macro_parts.is_some() {
+            self.macro_tick();
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
         }
         // Arrow keys / Tab moved the focus along a long list (a drop-down or
         // a settings page): scroll it into view. Here, before anything is
