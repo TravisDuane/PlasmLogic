@@ -9,7 +9,7 @@ Free and open source. Use it, change it, share it.
 Not made by or connected with the makers of MyPlasm. MyPlasm is only named so
 you know which controller this works with.
 
-![Main window](docs/screenshots/MainScreen.png)
+![Main window](docs/screenshots/main-window.png)
 
 ## Download
 
