@@ -9,6 +9,8 @@ Free and open source. Use it, change it, share it.
 Not made by or connected with the makers of MyPlasm. MyPlasm is only named so
 you know which controller this works with.
 
+[![Buy me a coffee](https://img.shields.io/badge/Buy_me_a_coffee-support_PlasmLogic-ffb000?style=for-the-badge&logo=buymeacoffee&logoColor=black&labelColor=1b1b1b)](https://buymeacoffee.com/travisduane)
+
 ![Main window](docs/screenshots/main-window.png)
 
 ## Download
@@ -299,6 +301,17 @@ Run in simulation with no controller: set `PLASMLOGIC_OFFLINE=1` first.
 | `firmware/expander` | Arduino / ESP32 sketch for the I/O expander |
 | `tools/ftd2xx-shim` | logging `ftd2xx.dll` used to capture what MyPlasm sends |
 | `patches` | two small crate patches for the Windows GNU build |
+
+## Support
+
+PlasmLogic is free and always will be. If it saves you time on the table
+and you want to say thanks, you can buy me a coffee.
+
+<a href="https://buymeacoffee.com/travisduane"><img src="https://img.buymeacoffee.com/button-api/?text=Buy%20me%20a%20coffee&emoji=&slug=travisduane&button_colour=FFDD00&font_colour=000000&font_family=Cookie&outline_colour=000000&coffee_colour=ffffff" alt="Buy me a coffee" height="50"></a>
+
+Or scan:
+
+<a href="https://buymeacoffee.com/travisduane"><img src="docs/support/buymeacoffee-qr.webp" alt="Buy me a coffee QR code" width="160"></a>
 
 ## License
 
