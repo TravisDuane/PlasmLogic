@@ -1,13 +1,8 @@
 # PlasmLogic
 
-Control software for plasma tables that run the **MyPlasm CNC** controller. It
-replaces MyPlasmCNC.exe and talks to the controller's stock firmware (1.2.49)
-over USB. Nothing on the controller needs changing.
-
-Free and open source. Use it, change it, share it.
-
-Not made by or connected with the makers of MyPlasm. MyPlasm is only named so
-you know which controller this works with.
+Control software for plasma tables that run the **MyPlasm CNC** controller.
+It replaces MyPlasm proprietary software and talks to the controller's stock firmware (1.2.49)
+over USB. No requirements for modifications or hacks to the orginal firmware/ controller.
 
 [![Buy me a coffee](https://img.shields.io/badge/Buy_me_a_coffee-support_PlasmLogic-ffb000?style=for-the-badge&logo=buymeacoffee&logoColor=black&labelColor=1b1b1b)](https://buymeacoffee.com/travisduane)
 
@@ -18,70 +13,73 @@ you know which controller this works with.
 Get the latest zip from **[Releases](https://github.com/TravisDuane/PlasmLogic/releases/latest)**, unzip it anywhere
 and run `PlasmLogic.exe`. Older builds are in the releases too.
 
-Needs Windows 10/11 64-bit and the FTDI driver. If MyPlasm works on the PC, the
-driver is already there.
+Needs Windows 10/11 64-bit and the FTDI driver. If MyPlasm has already been installed on your computer then you will already have the driver installed.
 
 New to it? Read **[Getting started](docs/GETTING_STARTED.md)**.
 
 ## Status
 
-Used on my own table. Test everything on scrap first and keep a hand on E-STOP.
+Note: Tested currently 17/12/2026 On my own DIY Plasma Table. When Testing on your own machine make E-STOP is within reach! Just in case..
 
-- **Beta:** THC, height map, jog wheel, THC run by the controller.
-- Known problems and what isn't mapped yet: [PROTOCOL.md, section 12](docs/PROTOCOL.md#12-not-working-or-not-mapped-yet).
+- **Beta:** THC, height map, jog wheel, THC run by the controller. (My THC was killed via a ground loop issue with UNIMIG CUT30 Plasma Machines and waiting for funds for a new THC and retest with my own Voltage Divider and filter setup)
+- FYI: Known problems and what isn't mapped yet with the OG software / Nerd Stuff: [PROTOCOL.md, section 12](docs/PROTOCOL.md#12-not-working-or-not-mapped-yet).
 
 ## Features
 
 **Controller**
-- Stock MyPlasm controller, stock firmware, no flashing.
-- Simulation with no controller plugged in: jobs, probing, homing, inputs, THC.
-- Reconnects by itself after a power cut. Position kept through a restart or power cut.
+- Stock MyPlasm controller, stock firmware, no flashing! Just simply sends commands as a replacment software.
+- Simulation Mode for testing with Controller Disconnected, Run jobs, probing, homing, inputs, THC etc.
+- Reconnects by itself and position data is kept through a restart or power cut or reconnect.
 - Status bar: link, torch, outputs, arc voltage, limit switches, homed, feed, queue.
 
 **Homing and limits**
 - Home all axes or one at a time. Two Y motors square the gantry.
 - Soft limits, safety margin, limit switches at both ends, lowest Z (top of slats).
 - Homing stops with an error if a switch never closes.
-- Find max bed size.
+- If limit switches fitted on all axis ends (Min and Max Travel), you can allow the machine to auto find max bed size.
 
 **Jogging**
-- Smooth jog with keys, gamepad or jog wheel. Diagonals without stopping.
-- Step jog 0.1 / 1 / 10 / 100 mm. Keys can be changed.
+- Smooth jog with keys, gamepad or jog wheel and I do mean smooth! Move in any direction without the machine stopping then pausing just to move X to Y etc.
+- Step jog Cont. / 0.1 / 1 / 10 / 100 mm. Soft limits will stop you from crashing.
 
 **Files and layout**
-- DXF, PLT/HPGL, G-code (TAP/NC/NGC) and MyMiniCAD .2d.
-- Several parts per job. Move, rotate, mirror, scale, group, break apart, undo.
-- Snap to the torch, laser or camera. Mark material corners with M.
-- Mark an off-cut outline and nest parts into it.
-- Layers: plasma, scribe, marker, off. Ignore single paths, cut a range of paths.
+- DXF, PLT/HPGL, G-code (TAP/NC/NGC), .2d.
+- Run several parts per job. Move, rotate, mirror, scale, group, break apart paths, change path layers (Cut, Scribe, Mark, Ignore).
+- Snap to the torch, laser or camera. 
+- Mark material useable area (M) and plan your work to suit your material.
+- Nesting of parts automatically inside your Marked material boundaries.
 
 **Cut path**
 - Lead-in / lead-out, kerf offset, cut direction, run-on, corner slow-down.
-- Small holes cut, scribed or pecked (round holes only if you like).
+- Define if Small holes are to be cut, scribed or center hole pecked. Can detect Round or toggled to detect non round holes.
 
 **Cutting**
 - Material presets. MyPlasm's materials are copied in on the first run.
-- Probe before each pierce (ohmic, floating head or external probe).
+- Probe before each pierce (ohmic, floating head or external probe like an ESP32 running our custom firmware).
 - Pause, resume from here or from the start of the path. Z nudge mid-cut.
 - ARC auto restart. Trace outline and trace paths (torch off).
-- THC from the Plasma Interface arc voltage (beta).
-- Height map (beta, off until turned on in Settings).
+- THC from the Plasma Interface arc voltage or software controlled (Beta).
+- Height map (Beta, Accessible in Settings). Great for mapping an uneven bed. Mapping of Single parts or whole job. 
 
 **Heads**
-- Torch, laser pointer, scriber, marker and camera, each with its own offset and reach shown on the bed.
+- Torch, laser pointer, scriber, marker and camera, each with its own offset and reach shown on the bed including calibration options.
 
-**Macros and Logic**
+**Macros and Logic fuctions!**
 - Macros: outputs, waits, flags, moves, homing (Z, X, Y, XY or all).
 - Logic rules on inputs, outputs, flags and machine state, with warning screens.
 - F1-F12 park positions or macros. Your own button cards.
+- Before, During and After firing/ using Torch, Marker, Scribe.
+- You can program you machine now to do so many features!
+- Example turn on the Pneumatic Scribe, 500ms delay then turning on the Pneumatic actuator.
 
-**I/O expander**
+**I/O expander Beta**
 - An Arduino or ESP32 on USB for up to 32 more outputs and 32 inputs: tower lights, relays, air switch.
 - Sketch in [firmware/expander](firmware/expander).
 
 **Other**
 - Simple and advanced settings, optional password for advanced.
 - Themes. Debug window. Log file every session.
+- Language Options (Coming Soon) 
 
 ## A look around
 
